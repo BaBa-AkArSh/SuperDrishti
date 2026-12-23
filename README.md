@@ -1,6 +1,17 @@
 # Super Drishti
 A lightweight reverse image search front end with a built-in editor. Plain HTML, CSS and JavaScript: no install, build or server.
 
+## Screenshots
+
+**Main Workspace & Public Link Panel**  
+![Main workspace with editor toolbar and ImgBB public link panel](Screenshot_Super%20दृष्टि.png)
+
+**Built-in Image Editor**  
+![Image loaded into the built-in editor](Screenshot_Super%20दृष्टि2.png)
+
+**Reverse Image Search Directory**  
+![Filterable directory of reverse image search tools](Screenshot_Super%20दृष्टि3.png)
+
 ## Run
 Unzip and open `index.html` in Chrome, Firefox, Edge or Safari (macOS, Linux, Windows).
 For public links, paste a free key from https://api.imgbb.com/
