@@ -19,3 +19,14 @@ Open `app.js`, find `const groups=` and add one line under a group:
 `{u}` is replaced by your image link. Leave it out if the site only takes uploads.
 To find the pattern, search by link on the site and copy the result address.
 If a dead tool works again, also delete it from the "Not working" list in `index.html`.
+
+## License
+Copyright (C) 2026 BaBa-AkArSh
+
+This project is licensed under the **GNU General Public License v3.0 (GPLv3)** — see the [LICENSE](LICENSE) file for the full text.
+
+In short:
+- **Free & Open Source only (Copyleft):** You are free to use, modify, and share this tool, **provided that** any modified version or project incorporating its code is also released as free and open-source software under **GPLv3** with its source code made available.
+- **No proprietary use:** You cannot incorporate this code into closed-source or proprietary software.
+- **Who can use it:** Built in the spirit of community/individual free software; under GPLv3, any user (individual or organization) who distributes or builds upon this code must follow the same GPLv3 open-source terms.
+- **No warranty:** This software is provided as-is, without any warranty.
