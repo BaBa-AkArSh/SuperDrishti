@@ -1,4 +1,7 @@
 # Changelog
+## 0.10
+Redesigned the image editor and modification buttons with inline SVG icons, rounded pill-card styling, tactile hover/active states, and tooltips. Regrouped the editor toolbar into three balanced sections: Image (Open image, Download, Clear image), Selection (Crop, Copy, Cut, Paste), and Transform & History (Flip horizontal, Flip vertical, Rotate, Undo), with distinct visual treatments for primary, export, and destructive actions.
+
 ## 0.9
 Reorganised the image editor toolbar into Image, Selection, Transform, and History & export groups. Added clearer spacing, consistent button sizing, and a more distinct Download action. Existing editor action IDs and JavaScript behavior are unchanged.
 
