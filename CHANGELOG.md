@@ -1,4 +1,7 @@
 # Changelog
+## 0.9
+Reorganised the image editor toolbar into Image, Selection, Transform, and History & export groups. Added clearer spacing, consistent button sizing, and a more distinct Download action. Existing editor action IDs and JavaScript behavior are unchanged.
+
 ## 0.8
 Fixed clipboard copy/paste. Ctrl+C now copies the selected area to the clipboard; Ctrl+V pastes a copied image into the editor. Errors are shown in the status bar instead of being silently swallowed. Requires HTTPS or localhost in Firefox.
 ## 0.7

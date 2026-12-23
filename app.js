@@ -23,7 +23,7 @@ ondragover=e=>e.preventDefault();
 ondrop=e=>{e.preventDefault();const d=e.dataTransfer,u=d.getData('text/uri-list').split('\n')[0].trim();
  if(/^https?:/.test(u)){$('url').value=u;$('imp').click()}else if(d.files[0])openFile(d.files[0])};
 addEventListener('paste',e=>{try{const it=[...(e.clipboardData.items||[])].find(it=>it.type.startsWith('image/'));if(it){e.preventDefault();const b=it.getAsFile();if(b){clip?paste(b):openFile(b);return}}const f=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'));if(f){e.preventDefault();clip?paste(f):openFile(f)}}catch(err){say('Paste failed: '+err.message)}});
-addEventListener('copy',e=>{if(!c.width||!sel)return;if(!navigator.clipboard){say('Clipboard API not available (use HTTPS or localhost).');return}e.preventDefault();const n=copyCanvas(c,sel);n.toBlob(b=>navigator.clipboard.write([new ClipboardItem({'image/png':b})]).then(()=>say('Copied to clipboard.')).catch(err=>say('Copy failed: '+err.message))});
+document.addEventListener('copy',e=>{if(!c.width||!sel)return;if(!navigator.clipboard||typeof ClipboardItem==='undefined'){say('Clipboard API not available (use HTTPS or localhost).');return}e.preventDefault();const n=copyCanvas(c,sel);n.toBlob(b=>{if(!b)return say('Copy failed: could not encode image.');navigator.clipboard.write([new ClipboardItem({'image/png':b})]).then(()=>say('Copied to clipboard.')).catch(err=>say('Copy failed: '+err.message))},'image/png')});
 
 function select(r){sel=r;const s=$('sel');s.hidden=!r;if(!r)return;const k=c.clientWidth/c.width;Object.assign(s.style,{left:r.x*k+'px',top:r.y*k+'px',width:r.w*k+'px',height:r.h*k+'px'})}
 // screen pixels != image pixels. forget this and the selection box drifts all over
@@ -39,6 +39,7 @@ const acts={
  crop:()=>sel?commit(copyCanvas(c,sel)):say('Drag on the picture to select an area first.'),
  copy:()=>{clip=copyCanvas(c,sel||undefined);clip.toBlob(b=>navigator.clipboard?.write([new ClipboardItem({'image/png':b})]).catch(()=>{}));say('Copied.')},
  cut:()=>{if(!sel)return say('Select an area to cut.');const r=sel;acts.copy();const n=copyCanvas(c);n.getContext('2d').clearRect(r.x,r.y,r.w,r.h);commit(n)},
+ clear:()=>{if(!c.width)return say('No image to remove.');c.width=0;c.height=0;sel=null;clip=null;history=[];$('sel').hidden=true;$('empty').hidden=false;$('url').value='';say('Image removed.')},
  paste:async()=>{if(clip)return paste();
   try{for(const it of await navigator.clipboard.read()){const t=it.types.find(t=>t.startsWith('image/'));if(t)return openFile(await it.getType(t))}}catch{}
   say('Press Ctrl+V or ⌘V to paste your image.')},
@@ -52,6 +53,7 @@ document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>c.width||b.datase
 
 // ---- public link stuff ----
 const link=()=>/^https?:\/\/\S+$/.test($('url').value.trim())?$('url').value.trim():'';
+let last=null;try{last=JSON.parse(store.get('last'))}catch{}
 async function upload(){
  const key=$('key').value.trim();if(!key)throw Error('Add your ImgBB key first');
  say('Uploading…');const body=new FormData();body.append('image',c.toDataURL('image/png').split(',')[1]);
@@ -142,7 +144,6 @@ for(const [title,rows] of Object.entries(groups)){
 $('find').oninput=()=>{const t=$('find').value.toLowerCase();document.querySelectorAll('.tool').forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(t))};
 
 // upload timer (v0.4). only tracks the latest upload
-let last=null;try{last=JSON.parse(store.get('last'))}catch{}
 const span=ms=>{const s=Math.floor(ms/1000),d=Math.floor(s/86400),h=Math.floor(s/3600)%24,m=Math.floor(s/60)%60;return d?`${d}d ${h}h ${m}m`:h?`${h}h ${m}m ${s%60}s`:`${m}m ${s%60}s`};
 function tick(){
  $('last').hidden=!last;if(!last)return;

@@ -44,3 +44,83 @@ aside{border:1px solid var(--line);background:#0b0808;padding:20px}
 .bar{justify-content:center;margin:12px 0 0}
 @media(max-width:900px){main{grid-template-columns:1fr}}
 .dir h2{background:var(--red);color:#fff;padding:8px 14px;margin:32px 0 0;border:0}
+
+
+/* 0.9: editor controls grouped by task */
+.toolbar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 14px 0 0;
+  align-items: stretch;
+}
+.toolbar-group {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  background: #090909;
+}
+.toolbar-title {
+  display: block;
+  margin: 0 0 9px;
+  color: var(--mute);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .09em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+.toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.toolbar button,
+.toolbar .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  margin: 0;
+  padding: 7px 11px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #111;
+  color: var(--fg);
+  font-size: 14px;
+  line-height: 1.25;
+  text-align: center;
+}
+.toolbar .btn {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+.toolbar button:hover,
+.toolbar .btn:hover {
+  border-color: #c06366;
+  background: #211112;
+}
+.toolbar .btn:hover {
+  background: var(--red);
+}
+.toolbar .subtle-danger {
+  color: #d58b8d;
+}
+.toolbar .action-download {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+.toolbar .action-download:hover {
+  background: #922e32;
+}
+@media (max-width: 520px) {
+  .toolbar {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  .toolbar-group {
+    padding: 10px;
+  }
+}
