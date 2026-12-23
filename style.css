@@ -1,0 +1,46 @@
+/* later rules override earlier ones. yes it needs a cleanup, not today */
+:root{--bg:#000;--fg:#f2f2f2;--mute:#999;--line:#333;--red:#f00}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:10px 20px;border-bottom:1px solid var(--line)}
+header img{width:52px;display:block}h1{font:400 26px Georgia,serif;margin:0;flex:1}h2{font:400 20px Georgia,serif;margin:20px 0 8px}
+main{display:grid;grid-template-columns:1fr 380px;gap:24px;padding:20px}@media(max-width:800px){main{grid-template-columns:1fr}}
+section{min-width:0}.bar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+button,.btn,input,select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:3px;padding:5px 11px}
+button,.btn{cursor:pointer}button:hover,.btn:hover{border-color:var(--fg)}:focus-visible,.btn:focus-within{outline:2px solid var(--red)}
+.primary{background:var(--red);border-color:var(--red);color:#fff;width:100%}
+label{display:block;margin:8px 0}label input,label select{display:block;width:100%}label.btn{margin:0}a{color:inherit}
+#drop{border:1px dashed var(--line);min-height:60vh;display:grid;place-items:center;padding:12px}
+#empty{color:var(--mute);text-align:center}#wrap{position:relative;line-height:0;touch-action:none}
+canvas{max-width:100%;max-height:70vh;cursor:crosshair}#sel{position:absolute;border:2px solid var(--red);pointer-events:none}
+.row{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.row small{display:block;color:var(--mute)}.row button{align-self:center}#msg{color:var(--mute)}
+header{padding:12px 24px}
+main,.dir{margin:0}main{gap:32px}
+aside{border-left:1px solid var(--line);padding-left:24px;align-self:start}aside h2{margin-top:0}
+.bar{gap:0}.bar>*{border-radius:0;margin:0 -1px -1px 0}.bar .btn{background:var(--fg);color:var(--bg)}
+#drop{border-style:solid;min-height:420px;background:radial-gradient(var(--line) 1px,transparent 1px) 0 0/18px 18px}
+#empty{background:var(--bg);padding:8px 14px}
+.dir{padding:8px 20px 48px}#find{width:100%;padding:10px 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));border-top:1px solid var(--line)}
+.tool{text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px 8px}
+.tool:hover{box-shadow:inset 3px 0 var(--red)}.tool b{display:block;font-weight:600}.tool small{color:var(--mute)}[hidden]{display:none!important}
+@media(max-width:800px){aside{border:0;padding:0}}
+h1{font-family:'Noto Serif','Noto Serif Devanagari',Georgia,serif}
+body{font-size:18px}h1{font-size:32px}main,.dir{padding-left:24px;padding-right:24px}#drop{min-height:62vh}.grid{grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}#last{border:1px solid var(--line);padding:10px;margin:12px 0}
+/* 0.6: red turned down */
+:root{--bg:#000;--fg:#f4f4f4;--mute:#bdbdbd;--line:#484848;--red:#a3262a;color-scheme:dark}
+header{border:0}header img{width:170px}h1 span{color:#d0474b}
+.bar .btn,.primary{background:var(--red);border-color:var(--red);color:#fff}
+button:hover,.btn:hover,input:focus,select:focus{border-color:var(--red)}
+#dead{color:var(--mute);margin-top:32px}#dead ul{columns:2 360px;padding-left:18px}#dead b{color:var(--fg)}
+/* 0.7: centred, calmer */
+:root{--red:#7a2629;--line:#3a3a3a}h1 span{color:#c06366}
+body{background:#000 repeating-radial-gradient(circle at 50% 80px,transparent 0 58px,#ffffff0a 59px 60px);background-attachment:fixed}
+header{flex-direction:column;gap:0;text-align:center}h1{flex:none;margin:0}
+main,.dir{max-width:1440px;margin:0 auto}
+main{grid-template-columns:minmax(0,1fr) 500px;gap:20px}
+aside{border:1px solid var(--line);background:#0b0808;padding:20px}
+#drop{min-height:360px;border:1px solid var(--red);cursor:pointer;background-color:#000}canvas{max-height:48vh}
+.bar{justify-content:center;margin:12px 0 0}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.dir h2{background:var(--red);color:#fff;padding:8px 14px;margin:32px 0 0;border:0}

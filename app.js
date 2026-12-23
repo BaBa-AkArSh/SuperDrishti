@@ -1,0 +1,158 @@
+// Super Drishti. Plain JS on purpose: no build, no npm, no headache.
+const $=id=>document.getElementById(id), c=$('c'), x=c.getContext('2d');
+let sel=null, start=null, clip=null, history=[];
+const say=t=>$('msg').textContent=t;
+const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+
+$('key').value=store.get('key')||'';$('key').onchange=()=>store.set('key',$('key').value.trim());
+
+// editor bits. every edit makes a new canvas, undo keeps the last 8 (RAM, people)
+const copyCanvas=(src,r={x:0,y:0,w:src.width,h:src.height})=>{const n=document.createElement('canvas');n.width=r.w;n.height=r.h;n.getContext('2d').drawImage(src,r.x,r.y,r.w,r.h,0,0,r.w,r.h);return n};
+function show(n){c.width=n.width;c.height=n.height;x.drawImage(n,0,0);select(null);$('empty').hidden=true}
+function commit(n){if(c.width){history.push(copyCanvas(c));if(history.length>8)history.shift()}show(n);$('url').value=''}
+function draw(img){const s=Math.min(1,2400/Math.max(img.width,img.height)),n=document.createElement('canvas');n.width=Math.round(img.width*s);n.height=Math.round(img.height*s);n.getContext('2d').drawImage(img,0,0,n.width,n.height);commit(n)}
+// DO NOT rename this to open(). it ate window.open and no search button worked. painful one.
+async function openFile(blob){
+ try{draw(await createImageBitmap(blob));say('Image loaded.')}
+ catch{const u=URL.createObjectURL(blob),i=new Image();
+  i.onload=()=>{draw(i);say('Image loaded.');URL.revokeObjectURL(u)};
+  i.onerror=()=>{say('Could not read that file. Try a JPG, PNG or WebP, or paste its link.');URL.revokeObjectURL(u)};i.src=u}}
+
+$('file').onchange=e=>{if(e.target.files[0])openFile(e.target.files[0]);e.target.value=''};
+ondragover=e=>e.preventDefault();
+ondrop=e=>{e.preventDefault();const d=e.dataTransfer,u=d.getData('text/uri-list').split('\n')[0].trim();
+ if(/^https?:/.test(u)){$('url').value=u;$('imp').click()}else if(d.files[0])openFile(d.files[0])};
+addEventListener('paste',e=>{try{const it=[...(e.clipboardData.items||[])].find(it=>it.type.startsWith('image/'));if(it){e.preventDefault();const b=it.getAsFile();if(b){clip?paste(b):openFile(b);return}}const f=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'));if(f){e.preventDefault();clip?paste(f):openFile(f)}}catch(err){say('Paste failed: '+err.message)}});
+addEventListener('copy',e=>{if(!c.width||!sel)return;if(!navigator.clipboard){say('Clipboard API not available (use HTTPS or localhost).');return}e.preventDefault();const n=copyCanvas(c,sel);n.toBlob(b=>navigator.clipboard.write([new ClipboardItem({'image/png':b})]).then(()=>say('Copied to clipboard.')).catch(err=>say('Copy failed: '+err.message))});
+
+function select(r){sel=r;const s=$('sel');s.hidden=!r;if(!r)return;const k=c.clientWidth/c.width;Object.assign(s.style,{left:r.x*k+'px',top:r.y*k+'px',width:r.w*k+'px',height:r.h*k+'px'})}
+// screen pixels != image pixels. forget this and the selection box drifts all over
+const point=e=>{const b=c.getBoundingClientRect(),f=(v,m)=>Math.round(Math.max(0,Math.min(m,v*c.width/b.width)));return{x:f(e.clientX-b.left,c.width),y:f(e.clientY-b.top,c.height)}};
+c.onpointerdown=e=>{start=point(e);c.setPointerCapture(e.pointerId);select(null)};
+c.onpointermove=e=>{if(!start)return;const p=point(e),r={x:Math.min(p.x,start.x),y:Math.min(p.y,start.y),w:Math.abs(p.x-start.x),h:Math.abs(p.y-start.y)};select(r.w&&r.h?r:null)};
+c.onpointerup=()=>start=null;
+onresize=()=>select(sel);
+
+async function paste(blob){const img=blob?await createImageBitmap(blob):clip;if(!img)return say('Copy or cut an area first.');if(!c.width)return draw(img);const n=copyCanvas(c);n.getContext('2d').drawImage(img,sel?.x||0,sel?.y||0);commit(n)}
+function transform(w,h,fn){const n=document.createElement('canvas');n.width=w;n.height=h;const g=n.getContext('2d');fn(g);g.drawImage(c,0,0);commit(n)}
+const acts={
+ crop:()=>sel?commit(copyCanvas(c,sel)):say('Drag on the picture to select an area first.'),
+ copy:()=>{clip=copyCanvas(c,sel||undefined);clip.toBlob(b=>navigator.clipboard?.write([new ClipboardItem({'image/png':b})]).catch(()=>{}));say('Copied.')},
+ cut:()=>{if(!sel)return say('Select an area to cut.');const r=sel;acts.copy();const n=copyCanvas(c);n.getContext('2d').clearRect(r.x,r.y,r.w,r.h);commit(n)},
+ paste:async()=>{if(clip)return paste();
+  try{for(const it of await navigator.clipboard.read()){const t=it.types.find(t=>t.startsWith('image/'));if(t)return openFile(await it.getType(t))}}catch{}
+  say('Press Ctrl+V or ⌘V to paste your image.')},
+ fliph:()=>transform(c.width,c.height,g=>{g.translate(c.width,0);g.scale(-1,1)}),
+ flipv:()=>transform(c.width,c.height,g=>{g.translate(0,c.height);g.scale(1,-1)}),
+ rot:()=>transform(c.height,c.width,g=>{g.translate(c.height,0);g.rotate(Math.PI/2)}),
+ undo:()=>{const n=history.pop();if(n){show(n);$('url').value=''}},
+ save:()=>{const a=document.createElement('a');a.download='drishti.png';a.href=c.toDataURL();a.click()}
+};
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>c.width||b.dataset.a==='paste'?acts[b.dataset.a]():say('Open an image first.'));
+
+// ---- public link stuff ----
+const link=()=>/^https?:\/\/\S+$/.test($('url').value.trim())?$('url').value.trim():'';
+async function upload(){
+ const key=$('key').value.trim();if(!key)throw Error('Add your ImgBB key first');
+ say('Uploading…');const body=new FormData();body.append('image',c.toDataURL('image/png').split(',')[1]);
+ const q=new URLSearchParams({key});if($('exp').value)q.set('expiration',$('exp').value);
+ const j=await(await fetch('https://api.imgbb.com/1/upload?'+q,{method:'POST',body})).json();
+ if(!j.success)throw Error(j.error?.message||'ImgBB refused the upload');
+ say('Public link ready.');
+ last={url:j.data.url,del:j.data.delete_url,at:Date.now(),secs:Number($('exp').value)};store.set('last',JSON.stringify(last));tick();
+ return $('url').value=j.data.url}
+$('up').onclick=()=>c.width?upload().catch(e=>say(e.message)):say('Open an image first.');
+
+// some sites refuse to let canvas touch their images, so we retry through a proxy. ugh.
+function load(src,fail){const i=new Image();i.crossOrigin='anonymous';i.onload=()=>{const u=link();draw(i);$('url').value=u;say('Image loaded.')};i.onerror=fail;i.src=src}
+$('imp').onclick=()=>{const u=link();if(!u)return say('Paste a full image link.');say('Loading…');
+ load(u,()=>load('https://images.weserv.nl/?url='+encodeURIComponent(u),()=>say('Could not load a preview. Search buttons still use your link.')))};
+$('url').onchange=()=>link()&&$('imp').click();
+
+// open the blank tab FIRST, then upload. otherwise the popup blocker kills it
+async function search(tpl){
+ const go=u=>tpl.replace('{u}',tpl.startsWith('https://imgops')?u:encodeURIComponent(u));
+ if(link())return window.open(go(link()),'_blank','noopener');
+ if(!c.width)return say('Open an image or paste a link first.');
+ if(!$('key').value.trim()){$('key').focus();return say('Local images need an ImgBB key to get a public link.')}
+ const w=window.open('about:blank','_blank');if(!w)return say('Allow pop-ups for this page, then try again.');w.opener=null;
+ try{w.location=go(await upload())}catch(e){w.close();say(e.message)}}
+
+// name|cost|API|address ({u} = takes your link)
+// add a tool = add a line. {u} gets your image link
+const groups={
+'Search with your image':`Google Lens|Free|No official API|https://lens.google.com/uploadbyurl?url={u}
+Reddit posts via Lens|Free|No API|https://lens.google.com/uploadbyurl?url={u}&q=site%3Areddit.com
+Yandex Images|Free|Not needed|https://yandex.com/images/search?rpt=imageview&url={u}
+Bing Images|Free|Not needed|https://www.bing.com/images/search?view=detailv2&iss=sbi&q=imgurl:{u}
+TinEye|Free and paid|Paid API|https://tineye.com/search?url={u}
+Baidu Images|Free|Not needed|https://graph.baidu.com/details?isfromtusoupc=1&tn=pc&image={u}
+Sogou (added)|Free|Not needed|https://pic.sogou.com/ris?query={u}
+SauceNAO|Free and paid|API key|https://saucenao.com/search.php?url={u}
+IQDB|Free|Not needed|https://iqdb.org/?url={u}
+ascii2d, anime art (added)|Free|Not needed|https://ascii2d.net/search/url/{u}
+trace.moe, anime scenes (added)|Free and paid|Free API|https://trace.moe/?url={u}
+Repost Sleuth, Reddit (added, untested)|Free|Not needed|https://www.repostsleuth.com/search?url={u}
+KarmaDecay, Reddit (often down)|Free|No API|http://karmadecay.com/search?q={u}
+ImgOps|Free|Not needed|https://imgops.com/{u}`,
+'Upload on their site':`Lenso.ai (added)|Free and paid|Paid API|https://lenso.ai
+Copyseeker (added)|Free and paid|Paid API|https://copyseeker.net
+Pinterest (added)|Free|Not needed|https://pinterest.com
+Berify|Free trial, paid|Not needed|https://berify.com
+Dupli Checker|Free|Not needed|https://www.duplichecker.com/reverse-image-search.php
+Small SEO Tools|Free|Not needed|https://smallseotools.com/reverse-image-search
+Reverse-image-search.org|Free|Not needed|http://www.reverse-image-search.org
+Reverse-image-search.com|Free|Not needed|http://www.reverse-image-search.com
+Nohat|Free|Not needed|https://nohat.cc
+OSINT Combine|Free|Not needed|https://www.osintcombine.com/reverse-image-analyzer
+IntelligenceX|Free and paid|Paid API|https://intelx.io/tools?tab=image
+FotoForensics|Free|Not needed|http://fotoforensics.com
+PimEyes, your own face only|Paid|Paid API|https://pimeyes.com/en
+Social Catfish|Paid|Paid API|https://socialcatfish.com/reverse-image-search
+Stolen Camera Finder|Free|Not needed|https://www.stolencamerafinder.com`,
+'Photo, place and text search':`500px|Free and paid|No public API|https://500px.com
+Flickr|Free and paid|API key|https://www.flickr.com
+Flickr Map|Free|API key|https://www.flickr.com/map
+Fotki|Free and paid|Not needed|http://www.fotki.com
+SmugMug|Paid|API key|https://www.smugmug.com/search
+Picsearch|Free|Not needed|http://www.picsearch.com
+Startpage Images|Free|Not needed|https://www.startpage.com
+X (Twitter) images|Free, sign-in|Paid API|https://x.com/search?f=media
+Locationscout|Free and paid|Not needed|https://www.locationscout.net
+ShotHotspot|Free|Not needed|https://www.shothotspot.com
+Photo Map|Free|Not needed|http://photo-map.ru
+Openverse (added)|Free|Free API|https://openverse.org
+Wikimedia Commons (added)|Free|Free API|https://commons.wikimedia.org`,
+'Extensions and code':`Search by Image (dessant)|Free|Not needed|https://github.com/dessant/search-by-image
+RevEye|Free|Not needed|https://www.google.com/search?q=RevEye+extension
+Fast Image Research|Free|Not needed|https://www.google.com/search?q=Fast+Image+Research+extension
+Reverse Image Search extension|Free|Not needed|https://www.google.com/search?q=Reverse+Image+Search+extension
+Search by Image (Google)|Free|Not needed|https://www.google.com/search?q=Search+by+Image+Google+extension
+View Image|Free|Not needed|https://www.google.com/search?q=View+Image+extension
+Who Stole My Pictures?|Free|Not needed|https://www.google.com/search?q=Who+Stole+My+Pictures+extension
+EagleEye|Free|Keys may be needed|https://github.com/ThoughtfulDev/EagleEye
+photosint|Free|Keys may be needed|https://github.com/Haris87/photosint
+VGG VISE|Free|Self-hosted|http://www.robots.ox.ac.uk/~vgg/software/vise`};
+for(const [title,rows] of Object.entries(groups)){
+ const s=document.createElement('section');s.innerHTML=`<h2>${title}</h2><div class="grid"></div>`;
+ for(const row of rows.split('\n')){const [n,cost,api,url]=row.split('|'),takes=url.includes('{u}'),b=document.createElement('button');
+  b.className='tool';b.innerHTML=`<b>${n}</b><small>${cost}. API: ${api.toLowerCase()}.</small>`;
+  b.onclick=()=>takes?search(url):window.open(url,'_blank','noopener');s.lastChild.append(b)}
+ $('engines').append(s)}
+$('find').oninput=()=>{const t=$('find').value.toLowerCase();document.querySelectorAll('.tool').forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(t))};
+
+// upload timer (v0.4). only tracks the latest upload
+let last=null;try{last=JSON.parse(store.get('last'))}catch{}
+const span=ms=>{const s=Math.floor(ms/1000),d=Math.floor(s/86400),h=Math.floor(s/3600)%24,m=Math.floor(s/60)%60;return d?`${d}d ${h}h ${m}m`:h?`${h}h ${m}m ${s%60}s`:`${m}m ${s%60}s`};
+function tick(){
+ $('last').hidden=!last;if(!last)return;
+ const past=Date.now()-last.at,left=last.secs*1000-past,gone=last.secs&&left<=0;
+ $('ago').textContent=`Uploaded ${span(past)} ago. `+(gone?'Time is up, upload again.':last.secs?`Deletes in ${span(left)}.`:'No auto-delete.');
+ $('del').hidden=gone||!last.del;if(last.del)$('del').href=last.del;
+ if(gone&&$('url').value===last.url)$('url').value=''}
+tick();setInterval(tick,1000);
+
+// empty box = big open button
+$('drop').onclick=()=>{if(!c.width)$('file').click()};
+addEventListener('paste',e=>{const t=e.clipboardData.getData('text').trim();
+ if(e.target.tagName!=='INPUT'&&!e.clipboardData.files.length&&/^https?:/.test(t)){$('url').value=t;$('imp').click()}});
