@@ -1,4 +1,6 @@
 # Changelog
+## 0.12
+re-arrange header and footer
 ## 0.11
 Ctrl+C in text boxes copies text again. Ctrl+V opens a new image unless an area is selected. No double uploads or stale links. Favicon.
 ## 0.10
