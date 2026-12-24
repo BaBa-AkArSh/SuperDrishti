@@ -9,7 +9,8 @@ $('key').value=store.get('key')||'';$('key').onchange=()=>store.set('key',$('key
 // editor bits. every edit makes a new canvas, undo keeps the last 8 (RAM, people)
 const copyCanvas=(src,r={x:0,y:0,w:src.width,h:src.height})=>{const n=document.createElement('canvas');n.width=r.w;n.height=r.h;n.getContext('2d').drawImage(src,r.x,r.y,r.w,r.h,0,0,r.w,r.h);return n};
 function show(n){c.width=n.width;c.height=n.height;x.drawImage(n,0,0);select(null);$('empty').hidden=true}
-function commit(n){if(c.width){history.push(copyCanvas(c));if(history.length>8)history.shift()}show(n);$('url').value=''}
+let rev=0,pending={};
+function commit(n){rev++;if(c.width){history.push(copyCanvas(c));if(history.length>8)history.shift()}show(n);$('url').value=''}
 function draw(img){const s=Math.min(1,2400/Math.max(img.width,img.height)),n=document.createElement('canvas');n.width=Math.round(img.width*s);n.height=Math.round(img.height*s);n.getContext('2d').drawImage(img,0,0,n.width,n.height);commit(n)}
 // DO NOT rename this to open(). it ate window.open and no search button worked. painful one.
 async function openFile(blob){
@@ -22,8 +23,8 @@ $('file').onchange=e=>{if(e.target.files[0])openFile(e.target.files[0]);e.target
 ondragover=e=>e.preventDefault();
 ondrop=e=>{e.preventDefault();const d=e.dataTransfer,u=d.getData('text/uri-list').split('\n')[0].trim();
  if(/^https?:/.test(u)){$('url').value=u;$('imp').click()}else if(d.files[0])openFile(d.files[0])};
-addEventListener('paste',e=>{try{const it=[...(e.clipboardData.items||[])].find(it=>it.type.startsWith('image/'));if(it){e.preventDefault();const b=it.getAsFile();if(b){clip?paste(b):openFile(b);return}}const f=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'));if(f){e.preventDefault();clip?paste(f):openFile(f)}}catch(err){say('Paste failed: '+err.message)}});
-document.addEventListener('copy',e=>{if(!c.width||!sel)return;if(!navigator.clipboard||typeof ClipboardItem==='undefined'){say('Clipboard API not available (use HTTPS or localhost).');return}e.preventDefault();const n=copyCanvas(c,sel);n.toBlob(b=>{if(!b)return say('Copy failed: could not encode image.');navigator.clipboard.write([new ClipboardItem({'image/png':b})]).then(()=>say('Copied to clipboard.')).catch(err=>say('Copy failed: '+err.message))},'image/png')});
+addEventListener('paste',e=>{try{const it=[...(e.clipboardData.items||[])].find(it=>it.type.startsWith('image/'));if(it){e.preventDefault();const b=it.getAsFile();if(b){clip&&sel?paste(b):openFile(b);return}}const f=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'));if(f){e.preventDefault();clip&&sel?paste(f):openFile(f)}}catch(err){say('Paste failed: '+err.message)}});
+document.addEventListener('copy',e=>{if(!c.width||!sel||e.target.tagName==='INPUT'||String(getSelection()))return;if(!navigator.clipboard||typeof ClipboardItem==='undefined'){say('Clipboard API not available (use HTTPS or localhost).');return}e.preventDefault();const n=clip=copyCanvas(c,sel);n.toBlob(b=>{if(!b)return say('Copy failed: could not encode image.');navigator.clipboard.write([new ClipboardItem({'image/png':b})]).then(()=>say('Copied to clipboard.')).catch(err=>say('Copy failed: '+err.message))},'image/png')});
 
 function select(r){sel=r;const s=$('sel');s.hidden=!r;if(!r)return;const k=c.clientWidth/c.width;Object.assign(s.style,{left:r.x*k+'px',top:r.y*k+'px',width:r.w*k+'px',height:r.h*k+'px'})}
 // screen pixels != image pixels. forget this and the selection box drifts all over
@@ -39,7 +40,7 @@ const acts={
  crop:()=>sel?commit(copyCanvas(c,sel)):say('Drag on the picture to select an area first.'),
  copy:()=>{clip=copyCanvas(c,sel||undefined);clip.toBlob(b=>navigator.clipboard?.write([new ClipboardItem({'image/png':b})]).catch(()=>{}));say('Copied.')},
  cut:()=>{if(!sel)return say('Select an area to cut.');const r=sel;acts.copy();const n=copyCanvas(c);n.getContext('2d').clearRect(r.x,r.y,r.w,r.h);commit(n)},
- clear:()=>{if(!c.width)return say('No image to remove.');c.width=0;c.height=0;sel=null;clip=null;history=[];$('sel').hidden=true;$('empty').hidden=false;$('url').value='';say('Image removed.')},
+ clear:()=>{rev++;if(!c.width)return say('No image to remove.');c.width=0;c.height=0;sel=null;clip=null;history=[];$('sel').hidden=true;$('empty').hidden=false;$('url').value='';say('Image removed.')},
  paste:async()=>{if(clip)return paste();
   try{for(const it of await navigator.clipboard.read()){const t=it.types.find(t=>t.startsWith('image/'));if(t)return openFile(await it.getType(t))}}catch{}
   say('Press Ctrl+V or ⌘V to paste your image.')},
@@ -54,7 +55,11 @@ document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>c.width||b.datase
 // ---- public link stuff ----
 const link=()=>/^https?:\/\/\S+$/.test($('url').value.trim())?$('url').value.trim():'';
 let last=null;try{last=JSON.parse(store.get('last'))}catch{}
-async function upload(){
+// two quick clicks share one upload. an edit (new rev) starts a fresh one
+function upload(){
+ if(pending.rev!==rev){const job={rev};pending=job;job.p=send(job.rev).finally(()=>{if(pending===job)pending={}})}
+ return pending.p}
+async function send(at){
  const key=$('key').value.trim();if(!key)throw Error('Add your ImgBB key first');
  say('Uploading…');const body=new FormData();body.append('image',c.toDataURL('image/png').split(',')[1]);
  const q=new URLSearchParams({key});if($('exp').value)q.set('expiration',$('exp').value);
@@ -62,7 +67,8 @@ async function upload(){
  if(!j.success)throw Error(j.error?.message||'ImgBB refused the upload');
  say('Public link ready.');
  last={url:j.data.url,del:j.data.delete_url,at:Date.now(),secs:Number($('exp').value)};store.set('last',JSON.stringify(last));tick();
- return $('url').value=j.data.url}
+ if(at===rev)$('url').value=j.data.url;
+ return j.data.url}
 $('up').onclick=()=>c.width?upload().catch(e=>say(e.message)):say('Open an image first.');
 
 // some sites refuse to let canvas touch their images, so we retry through a proxy. ugh.

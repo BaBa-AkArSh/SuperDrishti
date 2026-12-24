@@ -1,4 +1,6 @@
 # Changelog
+## 0.11
+Ctrl+C in text boxes copies text again. Ctrl+V opens a new image unless an area is selected. No double uploads or stale links. Favicon.
 ## 0.10
 Redesigned the image editor and modification buttons with inline SVG icons, rounded pill-card styling, tactile hover/active states, and tooltips. Regrouped the editor toolbar into three balanced sections: Image (Open image, Download, Clear image), Selection (Crop, Copy, Cut, Paste), and Transform & History (Flip horizontal, Flip vertical, Rotate, Undo), with distinct visual treatments for primary, export, and destructive actions.
 
