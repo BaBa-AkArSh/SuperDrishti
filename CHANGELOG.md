@@ -1,4 +1,6 @@
 # Changelog
+## 0.13
+Cloudflare Worker turns tmpfiles pages into direct image links.
 ## 0.12
 re-arrange header and footer
 ## 0.11

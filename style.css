@@ -160,3 +160,9 @@ header p{margin:0;color:var(--mute);font-size:15px;letter-spacing:.08em;text-tra
 footer{border-top:1px solid var(--line);text-align:center;padding:24px 16px 32px;color:var(--mute);font-size:14px}
 footer p{margin:4px 0}footer b{color:var(--fg)}footer span{color:#c06366}
 @media(max-width:600px){header{flex-direction:column;gap:6px;text-align:center}header h1{font-size:38px}}
+
+/* 0.13: link maker and link result are separate cards */
+aside{border:0;background:none;padding:0}
+.card{border:1px solid var(--line);background:#0b0808;padding:18px;margin-bottom:16px}.card h2{margin-top:0}
+label.way{display:flex;gap:8px;align-items:center}label.way input{display:inline;width:auto;accent-color:var(--red)}
+#webnote{border-left:3px solid var(--red);padding-left:10px;color:var(--mute);font-size:15px}

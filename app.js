@@ -59,16 +59,39 @@ let last=null;try{last=JSON.parse(store.get('last'))}catch{}
 function upload(){
  if(pending.rev!==rev){const job={rev};pending=job;job.p=send(job.rev).finally(()=>{if(pending===job)pending={}})}
  return pending.p}
-async function send(at){
- const key=$('key').value.trim();if(!key)throw Error('Add your ImgBB key first');
- say('Uploading…');const body=new FormData();body.append('image',c.toDataURL('image/png').split(',')[1]);
+const how=()=>document.querySelector('[name=how]:checked').value;
+async function post(address,field,blob){
+ const body=new FormData();body.append(field,blob,'drishti.png');
+ const r=await fetch(address,{method:'POST',body,signal:AbortSignal.timeout(30000)});
+ const j=await r.json().catch(()=>null);
+ if(!r.ok||!j)throw Error(j?.error?.message||'server said '+r.status);
+ return j}
+async function viaApi(){
+ const key=$('key').value.trim();if(!key)throw Error('Add your ImgBB key, or choose the no-key method');
  const q=new URLSearchParams({key});if($('exp').value)q.set('expiration',$('exp').value);
- const j=await(await fetch('https://api.imgbb.com/1/upload?'+q,{method:'POST',body})).json();
- if(!j.success)throw Error(j.error?.message||'ImgBB refused the upload');
- say('Public link ready.');
- last={url:j.data.url,del:j.data.delete_url,at:Date.now(),secs:Number($('exp').value)};store.set('last',JSON.stringify(last));tick();
- if(at===rev)$('url').value=j.data.url;
- return j.data.url}
+ const j=await post('https://api.imgbb.com/1/upload?'+q,'image',await new Promise(done=>c.toBlob(done,'image/png')));
+ return{url:j.data.url,del:j.data.delete_url,secs:Number($('exp').value)}}
+// no key: tmpfiles.org, strictly 3 hours. it answers with a preview PAGE, so we try to pull the real image link out of it
+const isPage=u=>/^https:\/\/tmpfiles\.org\/(?!dl\/)/.test(u);
+// the Worker reads the preview page for us (browsers are not allowed to)
+const RELAY=(location.hostname.endsWith('.workers.dev')?'':'https://superdrishti.kumarakarsh513.workers.dev')+'/api/direct?page=';
+async function direct_link(u){
+ const page=u.replace(/^http:/,'https:').replace(/\/dl\/[^/]+\//,'/');
+ const j=await(await fetch(RELAY+encodeURIComponent(page),{signal:AbortSignal.timeout(20000)})).json().catch(()=>({}));
+ return j.url||''}
+async function viaHost(){
+ const body=new FormData();body.append('file',await new Promise(done=>c.toBlob(done,'image/png')),'drishti.png');body.append('expire','10800');
+ const r=await fetch('https://tmpfiles.org/api/v1/upload',{method:'POST',body,signal:AbortSignal.timeout(30000)});
+ if(!r.ok)throw Error('tmpfiles.org refused the upload');
+ const page=(await r.json()).data.url.replace(/^http:/,'https:');
+ const file=await direct_link(page).catch(()=>'');
+ return{url:file||page,secs:10800}}
+async function send(at){
+ say('Uploading…');let got;
+ try{got=await(how()==='web'?viaHost():viaApi())}catch(e){throw Error('Upload failed: '+e.message)}
+ last={...got,at:Date.now()};store.set('last',JSON.stringify(last));tick();say(isPage(got.url)?'Uploaded, but this is a preview page. Search tools cannot read it.':'Public link ready.');
+ if(at===rev)$('url').value=got.url;
+ return got.url}
 $('up').onclick=()=>c.width?upload().catch(e=>say(e.message)):say('Open an image first.');
 
 // some sites refuse to let canvas touch their images, so we retry through a proxy. ugh.
@@ -80,11 +103,17 @@ $('url').onchange=()=>link()&&$('imp').click();
 // open the blank tab FIRST, then upload. otherwise the popup blocker kills it
 async function search(tpl){
  const go=u=>tpl.replace('{u}',tpl.startsWith('https://imgops')?u:encodeURIComponent(u));
- if(link())return window.open(go(link()),'_blank','noopener');
+ const url=isPage(link())?'':link();
+ if(url&&!url.startsWith('https://tmpfiles.org/'))return window.open(go(url),'_blank','noopener');
+ // no key: these four take the picture straight from the browser, nothing gets stored by us
+ if(url){ // tmpfiles links carry a token, so get a fresh one for every search
+  const w=window.open('about:blank','_blank');if(!w)return say('Allow pop-ups for this page, then try again.');w.opener=null;
+  return w.location=go(await direct_link(url).catch(()=>'')||url)}
+ if(c.width&&how()==='web'&&forms.some(([s])=>s.includes('{u}')?tpl===s:tpl.startsWith(s)))return direct(tpl);
  if(!c.width)return say('Open an image or paste a link first.');
- if(!$('key').value.trim()){$('key').focus();return say('Local images need an ImgBB key to get a public link.')}
+ if(how()==='api'&&!$('key').value.trim()){$('key').focus();return say('Local images need an ImgBB key to get a public link.')}
  const w=window.open('about:blank','_blank');if(!w)return say('Allow pop-ups for this page, then try again.');w.opener=null;
- try{w.location=go(await upload())}catch(e){w.close();say(e.message)}}
+ try{const u=await upload();if(isPage(u))throw Error('No direct image link from tmpfiles. Use Lens, Yandex, SauceNAO or IQDB, or an ImgBB key.');w.location=go(u)}catch(e){w.close();say(e.message)}}
 
 // name|cost|API|address ({u} = takes your link)
 // add a tool = add a line. {u} gets your image link
@@ -150,7 +179,7 @@ for(const [title,rows] of Object.entries(groups)){
 $('find').oninput=()=>{const t=$('find').value.toLowerCase();document.querySelectorAll('.tool').forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(t))};
 
 // upload timer (v0.4). only tracks the latest upload
-const span=ms=>{const s=Math.floor(ms/1000),d=Math.floor(s/86400),h=Math.floor(s/3600)%24,m=Math.floor(s/60)%60;return d?`${d}d ${h}h ${m}m`:h?`${h}h ${m}m ${s%60}s`:`${m}m ${s%60}s`};
+const span=ms=>{const s=Math.floor(ms/1000);return `${Math.floor(s/3600)}h ${Math.floor(s/60)%60}m ${s%60}s`};
 function tick(){
  $('last').hidden=!last;if(!last)return;
  const past=Date.now()-last.at,left=last.secs*1000-past,gone=last.secs&&left<=0;
@@ -163,3 +192,31 @@ tick();setInterval(tick,1000);
 $('drop').onclick=()=>{if(!c.width)$('file').click()};
 addEventListener('paste',e=>{const t=e.clipboardData.getData('text').trim();
  if(e.target.tagName!=='INPUT'&&!e.clipboardData.files.length&&/^https?:/.test(t)){$('url').value=t;$('imp').click()}});
+document.querySelectorAll('[name=how]').forEach(r=>r.onchange=()=>{const web=how()==='web';$('apibox').hidden=web;$('exp').parentElement.hidden=web;$('webnote').hidden=!web;
+});
+$('copylink').onclick=()=>link()?navigator.clipboard.writeText(link()).then(()=>say('Link copied.'),()=>{$('url').select();say('Press Ctrl+C to copy.')}):say('No link yet.');
+
+
+
+// hosted site: the visitor's browser hands the picture to the engine itself. we never store it
+// [start of address, where to post, name of the file field]
+const forms=[
+ ['https://lens.google.com/uploadbyurl?url={u}',()=>'https://lens.google.com/v3/upload?st='+Date.now(),'encoded_image'],
+ ['https://yandex.com/',()=>'https://yandex.com/images/search?rpt=imageview','upfile'],
+ ['https://saucenao.com/',()=>'https://saucenao.com/search.php','file'],
+ ['https://iqdb.org/',()=>'https://iqdb.org/','file']];
+function direct(tpl){
+ // exact match for Lens, so the Reddit filter is not silently dropped
+ const hit=forms.find(([start])=>start.includes('{u}')?tpl===start:tpl.startsWith(start));
+ if(!hit)return say('This tool needs a public URL. Use Google Lens, Yandex, SauceNAO or IQDB, or paste a URL.');
+ const bytes=Uint8Array.from(atob(c.toDataURL('image/jpeg',.92).split(',')[1]),ch=>ch.charCodeAt(0));
+ const files=new DataTransfer();files.items.add(new File([bytes],'image.jpg',{type:'image/jpeg'}));
+ const form=Object.assign(document.createElement('form'),{action:hit[1](),method:'post',enctype:'multipart/form-data',target:'_blank',rel:'noopener',hidden:true});
+ const input=Object.assign(document.createElement('input'),{type:'file',name:hit[2]});input.files=files.files;
+ form.append(input);document.body.append(form);form.submit();form.remove();
+ say('Sent your image to the search site.')}
+document.querySelector('[name=how]:checked').onchange();
+
+// someone pasted a tmpfiles page link: swap in the real image link first
+const loadTyped=$('url').onchange;
+$('url').onchange=async()=>{if(isPage(link())){say('Getting the direct link…');const u=await direct_link(link()).catch(()=>'');if(!u)return say('Could not get the direct link.');$('url').value=u}loadTyped()};
