@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono&display=swap');
 /* later rules override earlier ones. yes it needs a cleanup, not today */
 :root{--bg:#000;--fg:#f2f2f2;--mute:#999;--line:#333;--red:#f00}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
@@ -166,3 +167,13 @@ aside{border:0;background:none;padding:0}
 .card{border:1px solid var(--line);background:#0b0808;padding:18px;margin-bottom:16px}.card h2{margin-top:0}
 label.way{display:flex;gap:8px;align-items:center}label.way input{display:inline;width:auto;accent-color:var(--red)}
 #webnote{border-left:3px solid var(--red);padding-left:10px;color:var(--mute);font-size:15px}
+
+/* type: Plex Sans for the interface, Plex Mono for links and keys */
+body,button,input,select,.btn{font-family:'IBM Plex Sans',system-ui,sans-serif}
+body{font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
+h2,.card h2,.dir h2{font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:18px;font-weight:600;line-height:1.4}
+.card label{font-size:14px;font-weight:500}.card label.way{font-size:15px;font-weight:400}.card label.way b{font-weight:600}
+.card input,.card select,.card button{font-size:14px}.card button{font-weight:500}
+#url,#key{font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:13px}
+#webnote,#msg,#ago,#del{font-size:13.5px;line-height:1.55}
+.tool b{font-weight:600;font-size:15px}.tool small{font-size:13px}
