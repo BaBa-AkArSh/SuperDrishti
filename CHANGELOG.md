@@ -8,6 +8,7 @@ ImgBB key is optional, with 1 to 24 hour expiry.
 - this is done via claude code 
 Upload history that lasts until expiry, with Copy and Clear.
 Added Copy URL button and new fonts.
+
 ## 0.13
 Cloudflare Worker turns tmpfiles pages into direct image links.
 ## 0.12

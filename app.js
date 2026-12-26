@@ -54,7 +54,6 @@ document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>c.width||b.datase
 
 // ---- public link stuff ----
 const link=()=>/^https?:\/\/\S+$/.test($('url').value.trim())?$('url').value.trim():'';
-let last=null;try{last=JSON.parse(store.get('last'))}catch{}
 // two quick clicks share one upload. an edit (new rev) starts a fresh one
 function upload(){
  if(pending.rev!==rev){const job={rev};pending=job;job.p=send(job.rev).finally(()=>{if(pending===job)pending={}})}
@@ -87,9 +86,10 @@ async function viaHost(){
  const file=await direct_link(page).catch(()=>'');
  return{url:file||page,secs:10800}}
 async function send(at){
+ const thumb=copyCanvas(c);const small=document.createElement('canvas');small.width=96;small.height=Math.max(1,Math.round(96*c.height/c.width));small.getContext('2d').drawImage(thumb,0,0,small.width,small.height);
  say('Uploading…');let got;
  try{got=await(how()==='web'?viaHost():viaApi())}catch(e){throw Error('Upload failed: '+e.message)}
- last={...got,at:Date.now()};store.set('last',JSON.stringify(last));tick();say(isPage(got.url)?'Uploaded, but this is a preview page. Search tools cannot read it.':'Public link ready.');
+ remember({...got,thumb:small.toDataURL()});say(isPage(got.url)?'Uploaded, but this is a preview page. Search tools cannot read it.':'Public link ready.');
  if(at===rev)$('url').value=got.url;
  return got.url}
 $('up').onclick=()=>c.width?upload().catch(e=>say(e.message)):say('Open an image first.');
@@ -179,14 +179,29 @@ for(const [title,rows] of Object.entries(groups)){
 $('find').oninput=()=>{const t=$('find').value.toLowerCase();document.querySelectorAll('.tool').forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(t))};
 
 // upload timer (v0.4). only tracks the latest upload
+// history survives reloads. each entry goes away when its upload expires
+const uploads=[];store.set('last','null');
+const save=()=>store.set('history',JSON.stringify(uploads.map(({url,del,secs,at,thumb})=>({url,del,secs,at,thumb}))));
+const forget=u=>{uploads.splice(uploads.indexOf(u),1);u.row.remove();if($('url').value===u.url)$('url').value='';save()};
 const span=ms=>{const s=Math.floor(ms/1000);return `${Math.floor(s/3600)}h ${Math.floor(s/60)%60}m ${s%60}s`};
+const make=(tag,props)=>Object.assign(document.createElement(tag),props);
+function remember(got){
+ const row=make('li'),time=make('small'),info=make('div'),link=make('a',{href:got.url,textContent:got.url,target:'_blank',rel:'noopener'});
+ const use=make('button',{textContent:'Use',onclick:()=>{$('url').value=got.url;say('URL selected. Click a search tool.')}});
+ const copy=make('button',{textContent:'Copy',onclick:()=>navigator.clipboard.writeText(got.url).then(()=>say('Link copied.'),()=>say('Could not copy.'))});
+ const drop=make('button',{textContent:'Remove',title:'Removes it from this list only',onclick:()=>{forget(item);tick()}});
+ const item={at:Date.now(),...got,row,time};
+ info.append(link,time);if(got.del)info.append(make('a',{href:got.del,textContent:'Delete on ImgBB',target:'_blank',rel:'noopener'}));
+ row.append(make('img',{src:got.thumb,alt:''}),info,use,copy,drop);$('items').prepend(row);uploads.push(item);if(uploads.length>30)forget(uploads[0]);save();tick()}
 function tick(){
- $('last').hidden=!last;if(!last)return;
- const past=Date.now()-last.at,left=last.secs*1000-past,gone=last.secs&&left<=0;
- $('ago').textContent=`Uploaded ${span(past)} ago. `+(gone?'Time is up, upload again.':last.secs?`Deletes in ${span(left)}.`:'No auto-delete.');
- $('del').hidden=gone||!last.del;if(last.del)$('del').href=last.del;
- if(gone&&$('url').value===last.url)$('url').value=''}
-tick();setInterval(tick,1000);
+ for(const u of [...uploads]){const past=Date.now()-u.at,left=u.secs*1000-past;
+  if(u.secs&&left<=0){forget(u);continue}
+  u.time.textContent=`${u.del?'ImgBB':'tmpfiles.org'} · ${span(past)} ago · ${u.secs?span(left)+' left':'no auto-delete'}`}
+ $('history').hidden=!uploads.length}
+$('wipe').onclick=()=>{if(!$('wipe').dataset.sure){$('wipe').dataset.sure=1;$('wipe').textContent='Click again to clear';setTimeout(()=>{delete $('wipe').dataset.sure;$('wipe').textContent='Clear history'},3000);return}
+ [...uploads].forEach(forget);tick()};
+try{JSON.parse(store.get('history')||'[]').forEach(remember)}catch{}
+setInterval(tick,1000);
 
 // empty box = big open button
 $('drop').onclick=()=>{if(!c.width)$('file').click()};
