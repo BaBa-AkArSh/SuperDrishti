@@ -1,4 +1,13 @@
 # Changelog
+## 0.14
+Split creating a URL and using it into two panels.
+No-key upload to tmpfiles.org for 3 hours, with a Cloudflare Worker to get the direct link.
+Direct search for Google Lens, Yandex, SauceNAO and IQDB when there is no URL.
+ImgBB key is optional, with 1 to 24 hour expiry.
+
+- this is done via claude code 
+Upload history that lasts until expiry, with Copy and Clear.
+Added Copy URL button and new fonts.
 ## 0.13
 Cloudflare Worker turns tmpfiles pages into direct image links.
 ## 0.12
